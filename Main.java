@@ -17,10 +17,25 @@ public class Main {
             logger.log("Números de entrada: " + inputNumbers);
 
             SharedBuffer buffer = new SharedBuffer(config.getBufferSize());
+            AnimationEventBus eventBus = new AnimationEventBus();
+            
+            eventBus.publish(new AnimationEvent(
+                    EventType.SIMULATION_STARTED,
+                    "SYSTEM",
+                    null,
+                    null,
+                    null,
+                    null,
+                    0,
+                    0,
+                    "Simulación iniciada",
+                    buffer.createSnapshot()
+            ));
 
             Producer producer = new Producer(
                     buffer,
                     logger,
+                    eventBus,
                     inputNumbers,
                     config.getProducerMaxPerTurn(),
                     config.getMinSleepMillis(),
@@ -30,6 +45,7 @@ public class Main {
             EvenConsumer evenConsumer = new EvenConsumer(
                     buffer,
                     logger,
+                    eventBus,
                     config.getEvenConsumerMaxPerTurn(),
                     config.getMinSleepMillis(),
                     config.getMaxSleepMillis()
@@ -38,6 +54,7 @@ public class Main {
             OddConsumer oddConsumer = new OddConsumer(
                     buffer,
                     logger,
+                    eventBus,
                     config.getOddConsumerMaxPerTurn(),
                     config.getMinSleepMillis(),
                     config.getMaxSleepMillis()
@@ -46,6 +63,7 @@ public class Main {
             PrimeConsumer primeConsumer = new PrimeConsumer(
                     buffer,
                     logger,
+                    eventBus,
                     config.getPrimeConsumerMaxPerTurn(),
                     config.getMinSleepMillis(),
                     config.getMaxSleepMillis()
@@ -61,6 +79,19 @@ public class Main {
             evenConsumer.join();
             oddConsumer.join();
             primeConsumer.join();
+
+            eventBus.publish(new AnimationEvent(
+                    EventType.SIMULATION_FINISHED,
+                    "SYSTEM",
+                    null,
+                    null,
+                    null,
+                    null,
+                    0,
+                    0,
+                    "Simulación finalizada",
+                    buffer.createSnapshot()
+            ));
 
             logger.log("Todos los hilos han terminado.");
             logger.log("=== RESULTADOS FINALES ===");

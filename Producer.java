@@ -8,6 +8,7 @@ public class Producer extends Actor {
     public Producer(
             SharedBuffer buffer,
             EventLogger logger,
+            AnimationEventBus eventBus,
             List<Integer> inputNumbers,
             int maxOperationsPerTurn,
             int minSleepMillis,
@@ -17,6 +18,7 @@ public class Producer extends Actor {
                 "Producer",
                 buffer,
                 logger,
+                eventBus,
                 maxOperationsPerTurn,
                 minSleepMillis,
                 maxSleepMillis
@@ -50,6 +52,17 @@ public class Producer extends Actor {
         int operationsDone = 0;
         boolean acquired = false;
 
+        publishEvent(
+                EventType.TURN_STARTED,
+                null,
+                null,
+                buffer.getProducerState(),
+                operationsTarget,
+                operationsDone,
+                "Producer inicia turno",
+                null
+        );
+
         try {
             buffer.getMutex().acquire();
             acquired = true;
@@ -64,8 +77,22 @@ public class Producer extends Actor {
 
             while (!completedLoop && operationsDone < operationsTarget) {
 
+                lastPosition = currentIndex;
+                buffer.setProducerLastPosition(lastPosition);
+
+                publishEvent(
+                        EventType.SCAN_POSITION,
+                        currentIndex,
+                        null,
+                        buffer.getProducerState(),
+                        operationsTarget,
+                        operationsDone,
+                        "Producer escanea posición " + currentIndex,
+                        null
+                );
+                
                 if (!hasMoreInput()) {
-                    finishProducer();
+                    finishProducer(operationsTarget, operationsDone);
                     break;
                 }
 
@@ -79,6 +106,17 @@ public class Producer extends Actor {
 
                         log("Insertó " + value + " en la posición " + currentIndex);
                         logBufferSnapshot("Buffer después de insertar:");
+
+                        publishEvent(
+                                EventType.PRODUCED,
+                                currentIndex,
+                                value,
+                                buffer.getProducerState(),
+                                operationsTarget,
+                                operationsDone,
+                                "Producer insertó " + value + " en posición " + currentIndex,
+                                null
+                        );
                     }
                 }
 
@@ -94,6 +132,17 @@ public class Producer extends Actor {
                 if (operationsDone == 0 && buffer.isFull()) {
                     buffer.setProducerState(ActorState.PAUSED);
                     log("Cambia a PAUSED porque el buffer está lleno.");
+
+                    publishEvent(
+                            EventType.STATE_CHANGED,
+                            null,
+                            null,
+                            ActorState.PAUSED,
+                            operationsTarget,
+                            operationsDone,
+                            "Producer cambia a PAUSED",
+                            null
+                    );
                 } else if (buffer.getProducerState() != ActorState.PAUSED) {
                     buffer.setProducerState(ActorState.ACTIVE);
                 }
@@ -111,6 +160,17 @@ public class Producer extends Actor {
         if (operationsDone > 0) {
             buffer.wakeAllConsumers();
         }
+
+        publishEvent(
+                EventType.TURN_FINISHED,
+                null,
+                null,
+                buffer.getProducerState(),
+                operationsTarget,
+                operationsDone,
+                "Producer finaliza turno",
+                null
+        );
     }
 
     private void waitIfPaused() {
@@ -126,6 +186,17 @@ public class Producer extends Actor {
                 if (buffer.getProducerState() != ActorState.FINISHED) {
                     buffer.setProducerState(ActorState.ACTIVE);
                     log("Se reactiva y vuelve a ACTIVE.");
+
+                    publishEvent(
+                            EventType.STATE_CHANGED,
+                            null,
+                            null,
+                            ActorState.ACTIVE,
+                            0,
+                            0,
+                            "Producer se reactiva y vuelve a ACTIVE",
+                            null
+                    );
                 }
             } finally {
                 if (acquired) {
@@ -143,10 +214,22 @@ public class Producer extends Actor {
         return inputIndex < inputNumbers.size();
     }
 
-    private void finishProducer() {
+    private void finishProducer(int operationsTarget, int operationsDone) {
         buffer.setProducerFinished(true);
         buffer.setProducerState(ActorState.FINISHED);
         log("Terminó de leer todos los números del archivo. Cambia a FINISHED.");
+
+        publishEvent(
+                EventType.STATE_CHANGED,
+                null,
+                null,
+                ActorState.FINISHED,
+                operationsTarget,
+                operationsDone,
+                "Producer cambia a FINISHED",
+                null
+        );
+
         buffer.wakeAllConsumers();
     }
 }

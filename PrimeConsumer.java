@@ -3,6 +3,7 @@ public class PrimeConsumer extends Consumer {
     public PrimeConsumer(
             SharedBuffer buffer,
             EventLogger logger,
+            AnimationEventBus eventBus,
             int maxOperationsPerTurn,
             int minSleepMillis,
             int maxSleepMillis
@@ -12,6 +13,7 @@ public class PrimeConsumer extends Consumer {
                 ConsumerType.PRIME,
                 buffer,
                 logger,
+                eventBus,
                 maxOperationsPerTurn,
                 minSleepMillis,
                 maxSleepMillis

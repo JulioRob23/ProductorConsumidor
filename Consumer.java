@@ -8,6 +8,7 @@ public abstract class Consumer extends Actor {
             ConsumerType consumerType,
             SharedBuffer buffer,
             EventLogger logger,
+            AnimationEventBus eventBus,
             int maxOperationsPerTurn,
             int minSleepMillis,
             int maxSleepMillis
@@ -16,6 +17,7 @@ public abstract class Consumer extends Actor {
                 actorName,
                 buffer,
                 logger,
+                eventBus,
                 maxOperationsPerTurn,
                 minSleepMillis,
                 maxSleepMillis
@@ -27,6 +29,8 @@ public abstract class Consumer extends Actor {
 
         this.consumerType = consumerType;
         this.accumulatedSum = 0;
+        this.buffer.setConsumerSum(consumerType, 0);
+        this.buffer.setConsumerLastPosition(consumerType, 0);
     }
 
     public ConsumerType getConsumerType() {
@@ -39,6 +43,7 @@ public abstract class Consumer extends Actor {
 
     protected void addToSum(int value) {
         accumulatedSum += value;
+        buffer.setConsumerSum(consumerType, accumulatedSum);
     }
 
     @Override
@@ -62,6 +67,17 @@ public abstract class Consumer extends Actor {
         boolean foundAny = false;
         boolean acquired = false;
 
+        publishEvent(
+                EventType.TURN_STARTED,
+                null,
+                null,
+                buffer.getConsumerState(consumerType),
+                operationsTarget,
+                operationsDone,
+                actorName + " inicia turno",
+                consumerType
+        );
+
         try {
             buffer.getMutex().acquire();
             acquired = true;
@@ -77,6 +93,20 @@ public abstract class Consumer extends Actor {
             while (!completedLoop && operationsDone < operationsTarget) {
                 Slot slot = buffer.getSlot(currentIndex);
 
+                lastPosition = currentIndex;
+                buffer.setConsumerLastPosition(consumerType, lastPosition);
+
+                publishEvent(
+                        EventType.SCAN_POSITION,
+                        currentIndex,
+                        slot.isOccupied() ? slot.getValue() : null,
+                        buffer.getConsumerState(consumerType),
+                        operationsTarget,
+                        operationsDone,
+                        actorName + " escanea posición " + currentIndex,
+                        consumerType
+                );
+
                 if (slot.isOccupied()) {
                     Integer value = slot.getValue();
 
@@ -91,6 +121,17 @@ public abstract class Consumer extends Actor {
                             log("Consumió " + consumedValue + " de la posición " + currentIndex);
                             log("Suma acumulada = " + accumulatedSum);
                             logBufferSnapshot("Buffer después de consumir:");
+
+                            publishEvent(
+                                    EventType.CONSUMED,
+                                    currentIndex,
+                                    consumedValue,
+                                    buffer.getConsumerState(consumerType),
+                                    operationsTarget,
+                                    operationsDone,
+                                    actorName + " consumió " + consumedValue + " en posición " + currentIndex,
+                                    consumerType
+                            );
                         }
                     }
                 }
@@ -107,9 +148,31 @@ public abstract class Consumer extends Actor {
                 if (buffer.isProducerFinished()) {
                     buffer.setConsumerState(consumerType, ActorState.FINISHED);
                     log("No encontró valores válidos y el productor ya terminó. Cambia a FINISHED.");
+
+                    publishEvent(
+                            EventType.STATE_CHANGED,
+                            null,
+                            null,
+                            ActorState.FINISHED,
+                            operationsTarget,
+                            operationsDone,
+                            actorName + " cambia a FINISHED",
+                            consumerType
+                    );
                 } else {
                     buffer.setConsumerState(consumerType, ActorState.PAUSED);
                     log("No encontró valores válidos. Cambia a PAUSED.");
+
+                    publishEvent(
+                            EventType.STATE_CHANGED,
+                            null,
+                            null,
+                            ActorState.PAUSED,
+                            operationsTarget,
+                            operationsDone,
+                            actorName + " cambia a PAUSED",
+                            consumerType
+                    );
                 }
             } else {
                 buffer.setConsumerState(consumerType, ActorState.ACTIVE);
@@ -127,6 +190,17 @@ public abstract class Consumer extends Actor {
         if (foundAny) {
             buffer.wakeProducer();
         }
+
+        publishEvent(
+                EventType.TURN_FINISHED,
+                null,
+                null,
+                buffer.getConsumerState(consumerType),
+                operationsTarget,
+                operationsDone,
+                actorName + " finaliza turno",
+                consumerType
+        );
     }
 
     private void waitIfPaused() {
@@ -144,9 +218,31 @@ public abstract class Consumer extends Actor {
                     if (buffer.hasConsumableValue(consumerType)) {
                         buffer.setConsumerState(consumerType, ActorState.ACTIVE);
                         log("Se reactiva y vuelve a ACTIVE.");
+
+                        publishEvent(
+                                EventType.STATE_CHANGED,
+                                null,
+                                null,
+                                ActorState.ACTIVE,
+                                0,
+                                0,
+                                actorName + " se reactiva y vuelve a ACTIVE",
+                                consumerType
+                        );
                     } else if (buffer.isProducerFinished()) {
                         buffer.setConsumerState(consumerType, ActorState.FINISHED);
                         log("Despierta, revisa, no hay valores válidos y el productor terminó. Cambia a FINISHED.");
+
+                        publishEvent(
+                                EventType.STATE_CHANGED,
+                                null,
+                                null,
+                                ActorState.FINISHED,
+                                0,
+                                0,
+                                actorName + " cambia a FINISHED",
+                                consumerType
+                        );
                     }
                 }
             } finally {

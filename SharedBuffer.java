@@ -19,6 +19,15 @@ public class SharedBuffer {
     private ActorState oddState;
     private ActorState primeState;
 
+    private int producerLastPosition;
+    private int evenLastPosition;
+    private int oddLastPosition;
+    private int primeLastPosition;
+
+    private int evenSum;
+    private int oddSum;
+    private int primeSum;
+
     public SharedBuffer(int capacity) {
         if (capacity <= 0) {
             throw new IllegalArgumentException("La capacidad del buffer debe ser mayor que 0");
@@ -43,6 +52,15 @@ public class SharedBuffer {
         this.evenState = ActorState.ACTIVE;
         this.oddState = ActorState.ACTIVE;
         this.primeState = ActorState.ACTIVE;
+
+        this.producerLastPosition = 0;
+        this.evenLastPosition = 0;
+        this.oddLastPosition = 0;
+        this.primeLastPosition = 0;
+
+        this.evenSum = 0;
+        this.oddSum = 0;
+        this.primeSum = 0;
     }
 
     public int getCapacity() {
@@ -100,6 +118,53 @@ public class SharedBuffer {
             case EVEN: evenState = state; break;
             case ODD: oddState = state; break;
             case PRIME: primeState = state; break;
+            default: throw new IllegalArgumentException("Tipo de consumidor desconocido: " + type);
+        }
+    }
+
+    public int getProducerLastPosition() {
+        return producerLastPosition;
+    }
+
+    public void setProducerLastPosition(int producerLastPosition) {
+        this.producerLastPosition = producerLastPosition;
+    }
+
+    public int getConsumerLastPosition(ConsumerType type) {
+        switch (type) {
+            case EVEN: return evenLastPosition;
+            case ODD: return oddLastPosition;
+            case PRIME: return primeLastPosition;
+            default: throw new IllegalArgumentException("Tipo de consumidor desconocido: " + type);
+        }
+    }
+
+    public void setConsumerLastPosition(ConsumerType type, int position) {
+        switch (type) {
+            case EVEN: evenLastPosition = position; break;
+            case ODD: oddLastPosition = position; break;
+            case PRIME: primeLastPosition = position; break;
+            default: throw new IllegalArgumentException("Tipo de consumidor desconocido: " + type);
+        }
+    }
+
+    public int getEvenSum() {
+        return evenSum;
+    }
+
+    public int getOddSum() {
+        return oddSum;
+    }
+
+    public int getPrimeSum() {
+        return primeSum;
+    }
+
+    public void setConsumerSum(ConsumerType type, int sum) {
+        switch (type) {
+            case EVEN: evenSum = sum; break;
+            case ODD: oddSum = sum; break;
+            case PRIME: primeSum = sum; break;
             default: throw new IllegalArgumentException("Tipo de consumidor desconocido: " + type);
         }
     }
@@ -194,6 +259,25 @@ public class SharedBuffer {
         }
         sb.append("]");
         return sb.toString();
+    }
+
+    public AnimationSnapshot createSnapshot() {
+        return new AnimationSnapshot(
+                bufferSnapshot(),
+                occupiedCount,
+                capacity,
+                producerState,
+                evenState,
+                oddState,
+                primeState,
+                producerLastPosition,
+                evenLastPosition,
+                oddLastPosition,
+                primeLastPosition,
+                evenSum,
+                oddSum,
+                primeSum
+        );
     }
 
     private void validateIndex(int index) {

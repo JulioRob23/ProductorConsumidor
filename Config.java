@@ -71,13 +71,13 @@ public class Config {
     public static Config defaultConfig() {
         return new Config(
                 10,              
-                3,               
-                2,           
-                2,            
-                2,          
+                4,               
+                3,           
+                3,            
+                3,          
                 "input.txt",     
-                300,            
-                800             
+                150,            
+                400             
         );
     }
 

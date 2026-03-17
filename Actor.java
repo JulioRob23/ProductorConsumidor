@@ -5,6 +5,7 @@ public abstract class Actor extends Thread {
     protected final String actorName;
     protected final SharedBuffer buffer;
     protected final EventLogger logger;
+    protected final AnimationEventBus eventBus;
     protected final Random random;
 
     protected int lastPosition;
@@ -16,6 +17,7 @@ public abstract class Actor extends Thread {
             String actorName,
             SharedBuffer buffer,
             EventLogger logger,
+            AnimationEventBus eventBus,
             int maxOperationsPerTurn,
             int minSleepMillis,
             int maxSleepMillis
@@ -42,6 +44,7 @@ public abstract class Actor extends Thread {
         this.actorName = actorName;
         this.buffer = buffer;
         this.logger = logger;
+        this.eventBus = eventBus;
         this.random = new Random();
 
         this.lastPosition = 0;
@@ -114,6 +117,32 @@ public abstract class Actor extends Thread {
 
     protected void logBufferSnapshot(String prefix) {
         logger.log(actorName, prefix + " " + buffer.bufferSnapshot());
+    }
+
+    protected void publishEvent(
+            EventType eventType,
+            Integer position,
+            Integer value,
+            ActorState actorState,
+            int operationsTarget,
+            int operationsDone,
+            String message,
+            ConsumerType consumerType
+    ) {
+        AnimationEvent event = new AnimationEvent(
+                eventType,
+                actorName,
+                consumerType,
+                position,
+                value,
+                actorState,
+                operationsTarget,
+                operationsDone,
+                message,
+                buffer.createSnapshot()
+        );
+
+        eventBus.publish(event);
     }
 
     protected abstract boolean isFinished();
