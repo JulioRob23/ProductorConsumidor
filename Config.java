@@ -70,12 +70,12 @@ public class Config {
 
     public static Config defaultConfig() {
         return new Config(
-                10,              
-                4,               
-                3,           
-                3,            
-                3,          
-                "input.txt",     
+                100,              
+                100,               
+                100,           
+                100,            
+                100,          
+                "Archivo_3.txt",     
                 150,            
                 400             
         );

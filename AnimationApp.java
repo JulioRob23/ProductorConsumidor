@@ -329,7 +329,7 @@ public class AnimationApp extends Application {
         pauseButton = new Button("Pausar animación");
         resumeButton = new Button("Reanudar");
 
-        speedSlider = new Slider(50, 1000, 120);
+        speedSlider = new Slider(0.00001, 1000, 120);
         speedSlider.setShowTickLabels(true);
         speedSlider.setShowTickMarks(true);
         speedSlider.setMajorTickUnit(50);
